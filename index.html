@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Rotina — Calendário + Agenda + Pomodoro</title>
+
   <style>
     :root{
       --bg:#0b0b0c;
@@ -20,13 +21,16 @@
       --red:#ff4d4d;
       --red2:#ff2e2e;
 
-      --dayHas:#1a2a44;
-      --dayNo:#0f0f10;
       --daySelected:#1f6feb;
 
       --shadow: 0 10px 30px rgba(0,0,0,.35);
+
+      /* Controle de largura das colunas no modo Dia */
+      --dayColScale: 1;
+
       font-family:-apple-system, system-ui, Segoe UI, Roboto, Arial;
     }
+
     *{box-sizing:border-box}
     body{margin:0;background:var(--bg);color:var(--text)}
     header{
@@ -40,7 +44,6 @@
     .spacer{flex:1}
     .mini{font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center}
 
-    /* ====== 2 carrosseis separados ====== */
     .tabstrips{display:grid;gap:8px;margin-top:8px}
     .stripLabel{font-size:11px;color:var(--muted);padding:0 2px}
     .strip{
@@ -91,15 +94,14 @@
     .dow{font-size:11px;color:var(--muted);text-align:center;padding:4px 0}
     .day{
       height:44px;border-radius:12px;border:1px solid #242424;
-      background:var(--dayNo);
+      background:#0f0f10;
       display:flex;align-items:center;justify-content:center;
       font-weight:600;cursor:pointer;user-select:none;
     }
-    .day.has{background:var(--dayHas)}
-    .day.sel{outline:2px solid var(--daySelected);outline-offset:1px}
+    /* IMPORTANTE: sem cor diferente para dia com/sem tarefa */
     .day.out{opacity:.35}
+    .day.sel{outline:2px solid var(--daySelected);outline-offset:1px}
     .day.today{border-color:#3a3a3a}
-    .day.hasOverdue{background:#3a1212}
 
     /* ===== Week ===== */
     .weekGrid{display:grid;grid-template-columns: repeat(7, 1fr);gap:10px;margin-top:10px;}
@@ -123,7 +125,7 @@
     .dot.hab{background:#a855f7}
     .dot.other{background:#f59e0b}
 
-    /* ===== Day shared ===== */
+    /* ===== Day ===== */
     .dayTop{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
     .dayTitle{font-weight:950}
 
@@ -159,7 +161,6 @@
     .nowText strong{color:var(--text)}
     .nowRight{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
-    /* categorias bar */
     .catsBar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
     .catChip{
       border:1px solid #2a2a2a;background:#0b0b0c;border-radius:999px;
@@ -173,18 +174,31 @@
     .sw.other{background:#f59e0b}
 
     .gridWrap{margin-top:12px;display:grid;gap:12px}
+
+    /* Container com rolagem horizontal quando colunas ficam maiores */
+    .dayColsWrap{
+      overflow-x:auto;
+      -webkit-overflow-scrolling:touch;
+      padding-bottom:6px;
+    }
     .dayCols{
       display:grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(calc(260px * var(--dayColScale)), 1fr));
       gap:12px;
+      min-width: fit-content;
     }
     @media (max-width: 900px){
-      .dayCols{grid-template-columns: 1fr}
+      .dayCols{
+        grid-template-columns: 1fr;
+        min-width: 100%;
+      }
     }
+
     .col{
       border:1px solid #242424;background:var(--panel2);
       border-radius:14px;padding:10px;min-height:260px;
       display:flex;flex-direction:column;gap:8px;
+      min-width: calc(260px * var(--dayColScale));
     }
     .colHead{display:flex;justify-content:space-between;align-items:center;gap:8px;}
     .colHead .name{font-weight:900}
@@ -196,10 +210,9 @@
       overflow:hidden;background:#0b0b0c;
     }
 
-    /* Slots */
     .slot{
       border-top:1px solid #1e1e1e;
-      padding:10px 10px 12px 58px; /* espaço bom pro texto */
+      padding:10px 10px 12px 58px;
       min-height:64px;
       position:relative;
     }
@@ -209,7 +222,7 @@
       font-size:12px;color:var(--muted);font-weight:800;
     }
 
-    /* Tarefa */
+    /* ====== TAREFA (taskAbs) ====== */
     .taskAbs{
       position:absolute;
       left:46px;
@@ -220,17 +233,41 @@
       cursor:grab; user-select:none;
       z-index:3;
       min-width:0;
+      overflow:hidden;
+      touch-action: manipulation;
     }
     .taskAbs:active{cursor:grabbing}
     .taskAbs.done{opacity:.62}
     .taskAbs.overdue{border-color:#5a1d1d;background:#130a0a;}
+
+    /* Texto da tarefa: pequeno e 1 linha */
     .taskAbs .main{flex:1;min-width:0}
-    .taskAbs .t{font-weight:900;white-space:normal;overflow-wrap:anywhere}
-    .taskAbs .m{font-size:12px;color:var(--muted);margin-top:2px;white-space:normal;overflow-wrap:anywhere}
+    .taskAbs .t{
+      font-weight:900;
+      font-size:12px;
+      line-height:1.2;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      word-break:normal;
+      overflow-wrap:normal;
+    }
+    /* Remove horário dentro da tarefa (fica só o horário da linha) */
+    .taskAbs .m{display:none !important;}
+
     .taskAbs .right{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:0 0 auto}
     .taskAbs .miniBtns{display:flex;gap:6px}
     .taskAbs .miniBtn{
       font-size:12px;padding:6px 7px;border-radius:10px;border:1px solid #2a2a2a;background:#0b0b0c;color:#d8d8d8
+    }
+
+    /* Checkbox sempre clicável no iPad */
+    .taskAbs input[type="checkbox"]{
+      position:relative;
+      z-index:50;
+      pointer-events:auto;
+      width:22px;height:22px;
+      flex:0 0 auto;
     }
 
     .dropHint{
@@ -239,7 +276,6 @@
       background:#0b0b0c;position:relative;z-index:1;
     }
 
-    /* Now line */
     .nowLine{
       position:absolute;left:0;right:0;height:2px;
       background:var(--green);
@@ -297,13 +333,13 @@
     }
     #miniTimerFloat:active{ cursor: grabbing; }
 
-    /* ===== Controle de largura (modo Dia) — no topo ===== */
+    /* ===== Controle +/− (modo Dia) ===== */
     #dayZoomBox{
       position: fixed;
       top: 78px;
       right: 12px;
       z-index: 9001;
-      display: none; /* só modo Dia */
+      display: none;
       flex-direction: row;
       gap: 6px;
     }
@@ -325,6 +361,7 @@
     }
   </style>
 </head>
+
 <body>
 <header>
   <div class="topbar">
@@ -394,7 +431,7 @@
     <div class="cal" id="calDows"></div>
     <div class="cal" id="calDays"></div>
     <div class="hint" style="margin-top:10px">
-      Dias com tarefas ficam com cor diferente. Clique em um dia para abrir <strong>Dia</strong>.
+      Clique em um dia para abrir <strong>Dia</strong>.
     </div>
   </section>
 
@@ -450,7 +487,12 @@
 
     <div class="gridWrap">
       <div class="catsBar" id="catsBar"></div>
-      <div class="dayCols" id="dayCols"></div>
+
+      <!-- wrapper para rolagem horizontal -->
+      <div class="dayColsWrap">
+        <div class="dayCols" id="dayCols"></div>
+      </div>
+
       <div class="hint">
         Arraste tarefas para outro horário/categoria. Se o drag falhar no iOS, use ↑ ↓.
       </div>
@@ -507,10 +549,8 @@
   <div class="footer">Tudo fica salvo só no seu iPad. Safari → Compartilhar → Adicionar à Tela de Início.</div>
 </main>
 
-<!-- Mini timer flutuante arrastável -->
 <div id="miniTimerFloat">25:00</div>
 
-<!-- Controle de largura (modo Dia) -->
 <div id="dayZoomBox">
   <div class="dayZoomBtn" id="dayZoomPlus">+</div>
   <div class="dayZoomBtn" id="dayZoomMinus">−</div>
@@ -604,9 +644,9 @@
   const MONTHS = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 
   const defaultState = () => ({
-    tasks: [],       // variáveis
-    fixed: [],       // fixas semanais
-    doneByDate: {},  // { "fixedId|YYYY-MM-DD": true }
+    tasks: [],
+    fixed: [],
+    doneByDate: {},
     categories: [
       { id:"ita", name:"ITA", color:"ita" },
       { id:"acad", name:"Academia", color:"acad" },
@@ -706,7 +746,6 @@
   }
   function catColorClass(id){ return catById(id).color || "other"; }
 
-  /* ===== fixo/variável e done por dia ===== */
   function occKey(t, dateStr){ return `${t.id}|${dateStr}`; }
 
   function isDone(t){
@@ -763,10 +802,6 @@
     return now > end;
   }
 
-  function anyOverdueInDay(dateStr, now=new Date()){
-    return tasksForDate(dateStr).some(t => isTaskOverdue(t, now));
-  }
-
   /* ===== UI tabs ===== */
   function setView(v){
     ui.view = v;
@@ -790,13 +825,12 @@
     const zoomBox = document.getElementById("dayZoomBox");
     if(ui.view === "day"){
       zoomBox.style.display = "flex";
-      setTimeout(applyDayZoom, 0);
+      applyDayZoom();
     }else{
       zoomBox.style.display = "none";
     }
   }
 
-  /* ===== Inputs ===== */
   function refreshCatSelect(){
     els.inCat.innerHTML = "";
     for(const c of state.categories){
@@ -812,7 +846,7 @@
     els.inEnd.value = "";
   }
 
-  let selectedDays = new Set([1,2,3,4,5]); // seg-sex
+  let selectedDays = new Set([1,2,3,4,5]);
   function refreshWeekDaysUI(){
     document.querySelectorAll(".wd").forEach(b=>{
       b.classList.toggle("on", selectedDays.has(Number(b.dataset.d)));
@@ -930,7 +964,6 @@
     const totalCells = 42;
     const startDate = new Date(y, m, 1 - startDow);
 
-    const now = new Date();
     const today = ymd(todayDate());
 
     for(let i=0;i<totalCells;i++){
@@ -946,9 +979,7 @@
       if(dStr === today) cell.classList.add("today");
       if(dStr === ui.dayCursor) cell.classList.add("sel");
 
-      const hasTasks = tasksForDate(dStr).length>0;
-      if(hasTasks) cell.classList.add("has");
-      if(hasTasks && anyOverdueInDay(dStr, now)) cell.classList.add("hasOverdue");
+      /* IMPORTANTE: NÃO destacar dias com/sem tarefas */
 
       cell.textContent = d.getDate();
       cell.addEventListener("click", ()=>{
@@ -1028,7 +1059,6 @@
     }
   }
 
-  /* ===== Day ===== */
   function autoFocusForDay(dateStr){
     const list = sortTasks(tasksForDate(dateStr)).filter(t=>!isDone(t));
     if(!list.length) return;
@@ -1064,20 +1094,19 @@
   function hourLabel(h){ return `${pad2(h)}:00`; }
 
   function applyDayZoom(){
-    const cols = document.querySelector(".dayCols");
-    if(!cols) return;
-    cols.style.gridTemplateColumns = `repeat(3, ${ui.dayZoom}fr)`;
+    document.documentElement.style.setProperty("--dayColScale", String(ui.dayZoom));
   }
 
   const dayZoomPlus = document.getElementById("dayZoomPlus");
   const dayZoomMinus = document.getElementById("dayZoomMinus");
+
   dayZoomPlus.addEventListener("click", ()=>{
-    ui.dayZoom = Math.min(3, +(ui.dayZoom + 0.2).toFixed(2));
+    ui.dayZoom = Math.min(1.8, +(ui.dayZoom + 0.1).toFixed(2));
     saveUI(ui);
     applyDayZoom();
   });
   dayZoomMinus.addEventListener("click", ()=>{
-    ui.dayZoom = Math.max(0.6, +(ui.dayZoom - 0.2).toFixed(2));
+    ui.dayZoom = Math.max(0.7, +(ui.dayZoom - 0.1).toFixed(2));
     saveUI(ui);
     applyDayZoom();
   });
@@ -1101,7 +1130,7 @@
     const nowBadge = timeline.querySelector(".nowBadge");
 
     const all = sortTasks(tasksForDate(day)).filter(t=>!isDone(t));
-    const hasOverdue = anyOverdueInDay(day, now);
+    const hasOverdue = all.some(t=>isTaskOverdue(t, now));
 
     let color = getCss("--green");
     const inTask = all.find(t => nowMin >= toMinutes(t.start) && nowMin <= toMinutes(t.end));
@@ -1136,7 +1165,7 @@
     const all = sortTasks(tasksForDate(day)).filter(t=>!isDone(t));
 
     let status = { color: "green", text: isToday ? `Agora: <strong>${pad2(now.getHours())}:${pad2(now.getMinutes())}</strong>` : `Dia: <strong>${fmtShort(day)}</strong>` };
-    const hasOverdue = anyOverdueInDay(day, now);
+    const hasOverdue = all.some(t=>isTaskOverdue(t, now));
 
     if(isToday){
       const nowMin = now.getHours()*60 + now.getMinutes();
@@ -1145,7 +1174,7 @@
         const left = toMinutes(inTask.end) - nowMin;
         if(left <= 10){ status.color="red2"; status.text=`Dentro: <strong>${escapeHtml(inTask.title)}</strong> • faltam <strong>${left} min</strong>`; }
         else if(left <= 20){ status.color="red"; status.text=`Dentro: <strong>${escapeHtml(inTask.title)}</strong> • faltam <strong>${left} min</strong>`; }
-        else { status.color="yellow"; status.text=`Dentro: <strong>${escapeHtml(inTask.title)}</strong> (${inTask.start}–${inTask.end})`; }
+        else { status.color="yellow"; status.text=`Dentro: <strong>${escapeHtml(inTask.title)}</strong>`; }
       }else{
         const upcoming = all
           .map(t => ({t, s: toMinutes(t.start)}))
@@ -1162,7 +1191,7 @@
           }
           status.color = "blue";
           status.text = close ? "Muitas tarefas próximas" :
-            `Começa em <strong>${upcoming[0].s - nowMin} min</strong>: <strong>${escapeHtml(upcoming[0].t.title)}</strong> (${upcoming[0].t.start}–${upcoming[0].t.end})`;
+            `Começa em <strong>${upcoming[0].s - nowMin} min</strong>: <strong>${escapeHtml(upcoming[0].t.title)}</strong>`;
         }else{
           if(hasOverdue){ status.color="red"; status.text="Você tem tarefa(s) atrasada(s) hoje"; }
           else { status.color="green"; status.text = `Agora: <strong>${pad2(now.getHours())}:${pad2(now.getMinutes())}</strong>`; }
@@ -1184,7 +1213,7 @@
   function scrollToTask(taskId, highlight=false){
     const el = document.getElementById("task-"+taskId);
     if(!el) return;
-    el.scrollIntoView({behavior:"smooth", block:"center"});
+    el.scrollIntoView({behavior:"smooth", block:"center", inline:"center"});
     if(highlight){
       el.classList.add("highlight");
       setTimeout(()=>el.classList.remove("highlight"), 2600);
@@ -1234,8 +1263,12 @@
     const left = document.createElement("input");
     left.type="checkbox";
     left.checked = isDone(t);
-    left.style.width="22px";
-    left.style.height="22px";
+
+    /* iPad: impedir drag roubar o toque do checkbox */
+    left.addEventListener("click", (e)=> e.stopPropagation());
+    left.addEventListener("pointerdown", (e)=> e.stopPropagation(), {passive:true});
+    left.addEventListener("touchstart", (e)=> e.stopPropagation(), {passive:true});
+
     left.addEventListener("change", ()=>{
       setDone(t, left.checked);
       render();
@@ -1304,7 +1337,7 @@
   }
 
   function moveWithinStartMinute(task, dir){
-    if(task._kind === "fixed") return; // manter fixo estável
+    if(task._kind === "fixed") return;
     const real = state.tasks.find(x=>x.id===task.id);
     if(!real) return;
 
@@ -1573,12 +1606,18 @@
         box.style.alignItems="flex-start";
         box.style.marginTop="8px";
         box.style.minWidth="0";
+        box.style.overflow="hidden";
 
         const cb = document.createElement("input");
         cb.type="checkbox";
         cb.style.width="22px";
         cb.style.height="22px";
         cb.checked = isDone(t);
+
+        cb.addEventListener("click", (e)=> e.stopPropagation());
+        cb.addEventListener("pointerdown", (e)=> e.stopPropagation(), {passive:true});
+        cb.addEventListener("touchstart", (e)=> e.stopPropagation(), {passive:true});
+
         cb.addEventListener("change", ()=>{
           setDone(t, cb.checked);
           renderAgenda();
@@ -1587,8 +1626,7 @@
         const main = document.createElement("div");
         main.style.minWidth="0";
         main.innerHTML = `
-          <div style="font-weight:900;white-space:normal;overflow-wrap:anywhere">${escapeHtml(t.title)}</div>
-          <div style="font-size:12px;color:var(--muted);white-space:normal;overflow-wrap:anywhere">${t.start}–${t.end}</div>
+          <div style="font-weight:900;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(t.title)}</div>
         `;
         box.appendChild(cb);
         box.appendChild(main);
@@ -1849,14 +1887,16 @@
     updateMiniTimer();
   }
 
-  // relógio do modo Dia + mini timer
   setInterval(()=>{ if(ui.view==="day") renderDay(); updateMiniTimer(); }, 30000);
 
-  // init
   refreshCatSelect();
   els.inDate.value = ui.dayCursor || ymd(todayDate());
   refreshWeekDaysUI();
   els.weekDays.style.display = (els.inRepeat.value==="weekly") ? "flex" : "none";
+
+  /* aplicar escala salva */
+  ui.dayZoom = ui.dayZoom || 1;
+  applyDayZoom();
 
   tickPom(true);
 
